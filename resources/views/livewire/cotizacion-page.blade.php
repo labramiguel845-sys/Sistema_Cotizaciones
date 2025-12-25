@@ -1,10 +1,8 @@
 <div class="min-h-screen bg-gray-50 font-sans text-gray-900 pb-20">
-    
-    {{-- 1. NAVBAR Y MENÚ (Igual que en el Catálogo) --}}
+
     <x-shop.header :carrito="$carrito" />
     <x-shop.menu-lateral :categorias="$categorias" />
 
-    {{-- Contenido de la página --}}
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 mt-4">
         
         <h1 class="text-3xl font-extrabold text-gray-900 mb-8 flex items-center gap-3">
@@ -15,8 +13,6 @@
         </h1>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
-            {{-- COLUMNA IZQUIERDA: LISTA DE PRODUCTOS --}}
             <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
                     <h2 class="text-lg font-bold text-gray-900">Productos seleccionados</h2>
@@ -51,14 +47,37 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="px-6 py-4 text-center">
-                                            <input 
-                                                type="number" 
-                                                min="1" 
-                                                wire:change="actualizarCantidad({{ $prod->id }}, $event.target.value)"
-                                                value="{{ $carrito[$prod->id] }}"
-                                                class="w-16 text-center border-gray-200 bg-gray-50 rounded-md focus:ring-purple-500 focus:border-purple-500 text-sm font-bold"
-                                            >
+                                        <td class="px-6 py-4">
+                                            <div class="w-40">
+                                                <div class="flex items-center w-full border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 transition-all shadow-sm">
+                                                    <input 
+                                                        type="number" 
+                                                        min="{{ $prod->venta_minima }}" 
+                                                        step="{{ $prod->multiplo_venta }}"
+                                                        wire:change="actualizarCantidad({{ $prod->id }}, $event.target.value)"
+                                                        value="{{ $carrito[$prod->id] }}"
+                                                        class="w-full border-none focus:ring-0 focus:border-none outline-none focus:outline-none text-center font-bold text-gray-900 p-2 text-sm appearance-none bg-transparent"
+                                                        placeholder="0"
+                                                    >
+                                                    <div class="bg-gray-100 text-gray-500 text-xs font-bold uppercase px-3 py-2.5 border-l border-gray-200 select-none flex items-center justify-center min-w-[3.5rem]">
+                                                        {{ $prod->unidadMedida->abreviatura ?? substr($prod->unidadMedida->nombre ?? 'UND', 0, 3) }}
+                                                    </div>
+
+                                                </div>
+                                                <div class="flex justify-between items-center mt-1 px-1">
+                                                    @if(($carrito[$prod->id] ?? 0) <= $prod->venta_minima)
+                                                        <span class="text-[10px] text-orange-600 font-medium">
+                                                            Mín: {{ $prod->venta_minima + 0 }} 
+                                                        </span>
+                                                    @else
+                                                        <span></span> 
+                                                    @endif
+                                                    @if($prod->unidadMedida && $prod->unidadMedida->permite_decimales)
+                                                        <span class="text-[9px] text-gray-400" title="Permite decimales">0.00</span>
+                                                    @endif
+                                                </div>
+
+                                            </div>
                                         </td>
                                         <td class="px-6 py-4 text-right">
                                             <button wire:click="eliminarProducto({{ $prod->id }})" class="text-gray-400 hover:text-red-500 transition p-2 hover:bg-red-50 rounded-full">
@@ -81,16 +100,13 @@
                 @endif
             </div>
 
-            {{-- 2. COLUMNA DERECHA (RESUMEN DE ACCIÓN) --}}
             <div class="lg:col-span-1">
                 <div class="bg-white rounded-xl shadow-lg border border-gray-200 p-6 sticky top-28">
-                    
-                    {{-- Encabezado --}}
+
                     <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                         Resumen
                     </h2>
 
-                    {{-- Info Resumida --}}
                     <div class="space-y-3 mb-6 text-sm">
                         <div class="flex justify-between text-gray-600">
                             <span>Total Productos:</span>
@@ -106,9 +122,7 @@
                         </div>
                     </div>
 
-                    {{-- BOTÓN INTELIGENTE --}}
                     @if(auth()->check())
-                        {{-- CASO 1: USUARIO LOGEADO --}}
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3 mb-4 flex items-start gap-3">
                             <div class="bg-green-100 p-1 rounded-full text-green-600 mt-0.5">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
@@ -129,7 +143,6 @@
                             <svg wire:loading.remove class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
                         </button>
                     @else
-                        {{-- CASO 2: INVITADO (NO LOGEADO) --}}
                         <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
                             <p class="text-xs text-yellow-800">
                                 <strong>Nota:</strong> Necesitas ingresar a tu cuenta para guardar esta cotización.

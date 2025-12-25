@@ -4,16 +4,18 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Models\Producto;
-use App\Models\Categoria; // <--- Importante para el menú
+use App\Models\Categoria;
+use App\Models\Cotizacion;
+use App\Models\CotizacionDetalle;
 use Illuminate\Support\Facades\Auth;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
 
 class CotizacionPage extends Component
 {
     public $carrito = [];
     public $productos = [];
     
-    // Nota opcional por si quiere dejar un comentario en el pedido
     public $nota_adicional = '';
 
     public function mount()
@@ -25,7 +27,9 @@ class CotizacionPage extends Component
     {
         $this->carrito = session()->get('carrito', []);
         if (count($this->carrito) > 0) {
-            $this->productos = Producto::whereIn('id', array_keys($this->carrito))->get();
+            $this->productos = Producto::whereIn('id', array_keys($this->carrito))
+                                ->with('unidadMedida')
+                                ->get();
         } else {
             $this->productos = [];
         }
@@ -33,11 +37,17 @@ class CotizacionPage extends Component
 
     public function actualizarCantidad($productoId, $cantidad)
     {
-        if ($cantidad < 1) return;
+        $producto = Producto::find($productoId);
+        
+        if(!$producto) return;
+
+        if ($cantidad < $producto->venta_minima) {
+            $cantidad = $producto->venta_minima;
+        }
+
         $this->carrito[$productoId] = $cantidad;
         session()->put('carrito', $this->carrito);
-        // Actualizamos el mini-carrito del header también
-        $this->dispatch('carritoActualizado'); 
+        $this->dispatch('carritoActualizado');
     }
 
     public function eliminarProducto($productoId)
@@ -50,40 +60,78 @@ class CotizacionPage extends Component
 
     public function procesarSolicitud()
     {
-        // 1. Si NO está logeado -> Mandar al Login de Filament
         if (!Auth::check()) {
-            // Guardamos mensaje para mostrarlo luego (opcional)
             Notification::make()
                 ->title('Inicia sesión para guardar tu cotización')
                 ->info()
                 ->send();
 
-            // Redirección directa al Login de Filament
             return redirect('/app/login'); 
         }
 
-        // 2. Si SÍ está logeado -> Guardar Cotización en BD
-        /* Aquí iría tu lógica de:
-           Cotizacion::create([...]);
-        */
+        if (empty($this->carrito)) {
+             Notification::make()
+                ->title('Tu carrito está vacío')
+                ->warning()
+                ->send();
+            return;
+        }
 
-        // 3. Limpiar y avisar
-        session()->forget('carrito');
-        $this->dispatch('carritoActualizado');
+        DB::beginTransaction(); 
 
-        Notification::make()
-            ->title('¡Solicitud Enviada!')
-            ->body('Revisa el estado en tu panel.')
-            ->success()
-            ->send();
+        try {
+            $cotizacion = Cotizacion::create([
+                'user_id' => Auth::id(),
+                'codigo_cotizacion' => 'COT-' . strtoupper(uniqid()), 
+                'nombre_cliente' => Auth::user()->name,
+                'total_items' => count($this->carrito), 
+                'total_unidades' => array_sum($this->carrito), 
+                'estado' => 'pendiente',
+                'nota_adicional' => $this->nota_adicional,
+            ]);
 
-        // 4. Redirigir al Dashboard de Filament
-        return redirect('/app/dashboard'); 
+            $productosDb = Producto::whereIn('id', array_keys($this->carrito))
+                            ->with('unidadMedida')
+                            ->get();
+
+            foreach ($productosDb as $prod) {
+                CotizacionDetalle::create([
+                    'cotizacion_id' => $cotizacion->id,
+                    'producto_id'   => $prod->id,
+                    'nombre_producto' => $prod->nombre,
+                    'cantidad'      => $this->carrito[$prod->id],
+                    'unidad_nombre' => $prod->unidadMedida->nombre ?? 'Unidad', 
+                    'precio_unitario' => $prod->precio_referencial ?? 0,
+                ]);
+            }
+
+            DB::commit(); 
+
+            session()->forget('carrito');
+            $this->carrito = []; 
+            $this->dispatch('carritoActualizado');
+
+            Notification::make()
+                ->title('¡Solicitud Enviada!')
+                ->body('Tu código es: ' . $cotizacion->codigo_cotizacion)
+                ->success()
+                ->send();
+            
+            return redirect('/app/cotizacions'); 
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            
+            Notification::make()
+                ->title('Error al procesar')
+                ->body('Ocurrió un error inesperado. Inténtalo de nuevo.')
+                ->danger()
+                ->send();
+        }
     }
 
     public function render()
     {
-        // Cargamos las categorías para que el Menú Lateral funcione igual que en el catálogo
         $categoriasMenu = Categoria::query()
             ->whereNull('parent_id') 
             ->where('activo', true)

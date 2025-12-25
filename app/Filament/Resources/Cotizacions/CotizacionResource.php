@@ -5,16 +5,24 @@ namespace App\Filament\Resources\Cotizacions;
 use App\Filament\Resources\Cotizacions\Pages\CreateCotizacion;
 use App\Filament\Resources\Cotizacions\Pages\EditCotizacion;
 use App\Filament\Resources\Cotizacions\Pages\ListCotizaciones;
+use App\Filament\Resources\Cotizacions\Pages\ViewCotizacion;
 use App\Filament\Resources\Cotizacions\Schemas\CotizacionForm;
 use App\Filament\Resources\Cotizacions\Tables\CotizacionsTable;
 use App\Models\Cotizacion;
 use App\Models\Producto;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -24,6 +32,8 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class CotizacionResource extends Resource
 {
@@ -39,86 +49,90 @@ class CotizacionResource extends Resource
             ->schema([
                 Group::make()
                     ->schema([
-                        Section::make('Detalles de la Cotización')
+                        Section::make('Información de la Solicitud')
                             ->schema([
-                                Select::make('user_id')
+                                TextInput::make('codigo_cotizacion')
+                                    ->label('Código')
+                                    ->disabled(),
+
+                                TextInput::make('created_at')
+                                    ->label('Fecha de Solicitud')
+                                    ->disabled(),
+
+                                TextInput::make('nombre_cliente')
                                     ->label('Cliente')
-                                    ->relationship('cliente', 'name')
-                                    ->searchable()
-                                    ->preload()
-                                    ->required(),
+                                    ->visible(fn () => Auth::user()->hasRole('super_admin')) 
+                                    ->disabled(),
 
-                                DatePicker::make('fecha_cotizacion')
-                                    ->label('Fecha de la Cotización')
-                                    ->default(now())
-                                    ->required(),
-
-                                Select::make('estado')
-                                    ->label('Estado de la Cotización')
-                                    ->searchable()
+                                ToggleButtons::make('estado')
+                                    ->label('Estado del Pedido')
+                                    ->inline() 
                                     ->options([
-                                        'pendiente' => 'Pendiente',
-                                        'cotizado' => 'Cotizado',
-                                        'aprobada' => 'Aprobado',
-                                        'pagado' => 'Pagado',
-                                        'rechazada' => 'Rechazado',
+                                        'pendiente'     => 'Pendiente',
+                                        'buscando_prov' => 'Buscando Proveedor',
+                                        'cotizado'      => 'Cotizado',
+                                        'aceptado'      => 'Aceptado',
+                                        'pagado'        => 'Pagado',
+                                        'cancelado'     => 'Cancelado',
                                     ])
-                                    ->default('pendiente')
-                                    ->required(),
+                                    ->icons([
+                                        'pendiente'     => 'heroicon-m-clock',
+                                        'buscando_prov' => 'heroicon-m-magnifying-glass',
+                                        'cotizado'      => 'heroicon-m-document-text',
+                                        'aceptado'      => 'heroicon-m-check-circle',
+                                        'pagado'        => 'heroicon-m-currency-dollar',
+                                        'cancelado'     => 'heroicon-m-x-circle',
+                                    ])
+                                    ->colors([
+                                        'pendiente'     => 'gray',
+                                        'buscando_prov' => 'info',
+                                        'cotizado'      => 'warning',
+                                        'aceptado'      => 'success',
+                                        'pagado'        => 'success',
+                                        'cancelado'     => 'danger',
+                                    ])
+                            ])
+                            ->columns(2)
+                            ->disabled(fn () => !Auth::user()->hasRole('super_admin')),
 
-                                TextInput::make('codigo')
-                                    ->default('COT-' . strtoupper(uniqid()))
-                                    ->label('Código de la Cotización')
-                                    ->disabled()
-                                    ->dehydrated()
-                                    ->required(),
-                            ])->columns(2),
-                    ])->columnSpanFull(),
+                        Section::make('Notas')
+                            ->schema([
+                                Textarea::make('nota_adicional')
+                                    ->label('Comentarios del Cliente')
+                                    ->disabled() 
+                                    ->columnSpanFull(),
+                            ]),
+                        Section::make('Detalle de Productos')
+                            ->schema([
+                                Repeater::make('detalles')
+                                    ->relationship()
+                                    ->schema([
+                                        TextInput::make('nombre_producto')
+                                            ->label('Producto')
+                                            ->disabled()
+                                            ->columnSpan(2),
 
-                    Section::make('Productos Solicitados')
-                        ->description('Agrega los productos que el cliente desea cotizar.')
-                        ->schema([
-                            Repeater::make('detalles')
-                                ->relationship()
-                                ->schema([
-                                    Select::make('producto_id')
-                                        ->default(request()->query('producto_id'))
-                                        ->label('Producto')
-                                        ->relationship('producto', 'nombre')
-                                        ->searchable()
-                                        ->preload()
-                                        ->required()
-                                        ->columnSpan(2)
-                                        ->reactive()
-                                        ->afterStateUpdated( function ($state, Set $set){
-                                            $producto = Producto::find($state);
-                                            if($producto){
-                                                $set('precio_unitario', $producto->precio_referencial ?? 0);
-                                            }
-                                        }),
+                                        TextInput::make('cantidad')
+                                            ->label('Cant.')
+                                            ->numeric()
+                                            ->disabled(),
 
-                                    TextInput::make('cantidad')
-                                        ->label('Cantidad')
-                                        ->numeric()
-                                        ->default(1)
-                                        ->minValue(1)
-                                        ->reactive()
-                                        ->columnSpan(1)
-                                        ->required(),
+                                        TextInput::make('unidad_nombre')
+                                            ->label('Unidad')
+                                            ->disabled(),
 
-                                    TextInput::make('precio_unitario')
-                                        ->label('Precio Ref.')
-                                        ->numeric()
-                                        ->prefix('S/')
-                                        ->disabled()
-                                        ->dehydrated()
-                                        ->minValue(0)
-                                        ->columnSpan(1)
-                                        ->required(),
-                                ])->columns(4)
-                                ->defaultItems(1)
-                                ->addActionLabel('Agregar otro producto'),
-                        ])->columnSpanFull(),
+                                        TextInput::make('precio_unitario')
+                                            ->label('Precio Unit.')
+                                            ->prefix('S/')
+                                            ->numeric()
+                                            ->disabled(fn () => !Auth::user()->hasRole('super_admin')),
+                                    ])
+                                    ->columns(5)
+                                    ->addable(false)
+                                    ->deletable(false)
+                                    ->reorderable(false)
+                            ]),
+                    ])->columnSpan(['lg' => 3]),
             ]);
     }
 
@@ -126,51 +140,89 @@ class CotizacionResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('codigo')
-                    ->label('Código')
-                    ->sortable()
+                TextColumn::make('codigo_cotizacion')
+                    ->label('Cód.')
+                    ->searchable()
                     ->weight('bold')
-                    ->copyable()
-                    ->searchable(),
+                    ->copyable(),
 
-                TextColumn::make('cliente.name')
+                TextColumn::make('nombre_cliente')
                     ->label('Cliente')
-                    ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->visible(fn () => Auth::user()->hasRole('super_admin')), 
 
-                TextColumn::make('fecha_solicitud')
+                TextColumn::make('created_at')
+                    ->dateTime('d/m/Y H:i')
                     ->label('Fecha')
-                    ->date('d/m/Y')
                     ->sortable(),
 
+                TextColumn::make('total_unidades')
+                    ->label('Total Items')
+                    ->numeric(2) 
+                    ->alignCenter(),
+
                 TextColumn::make('estado')
+                    ->badge()
                     ->label('Estado')
                     ->sortable()
-                    ->colors([
-                        'warning' => 'pendiente',
-                        'primary' => 'cotizado',
-                        'success' => 'aprobada',
-                        'info' => 'pagado',
-                        'danger' => 'rechazada',
-                    ]),
-
-                    TextColumn::make('detalles_count')
-                        ->label('N° Productos')
-                        ->counts('detalles')
-                        ->sortable(),
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'pendiente'     => 'Pendiente',
+                        'buscando_prov' => 'Buscando Proveedor',
+                        'cotizado'      => 'Cotizado / Respondido',
+                        'aceptado'      => 'Aceptado',
+                        'pagado'        => 'Pagado',
+                        'cancelado'     => 'Cancelado',
+                        default         => $state,
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'pendiente'     => 'gray',
+                        'buscando_prov' => 'info',   
+                        'cotizado'      => 'warning', 
+                        'aceptado'      => 'success', 
+                        'pagado'        => 'success', 
+                        'cancelado'     => 'danger', 
+                        default         => 'gray',
+                    })
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pendiente'     => 'heroicon-m-clock',
+                        'buscando_prov' => 'heroicon-m-magnifying-glass',
+                        'cotizado'      => 'heroicon-m-document-text',
+                        'aceptado'      => 'heroicon-m-check-circle',
+                        'pagado'        => 'heroicon-m-currency-dollar',
+                        'cancelado'     => 'heroicon-m-x-circle',
+                        default         => 'heroicon-m-question-mark-circle',
+                    }),
             ])
-            ->filters([
-                SelectFilter::make('estado')
-                    ->label('Estado')
-                    ->options([
-                        'pendiente' => 'Pendientes',
-                        'pagado' => 'Pagadas',
-                    ]),
-            ])
+            ->defaultSort('created_at', 'desc')
             ->recordActions([
-                EditAction::make(),
-            ])
-            ->defaultSort('created_at', 'desc');
+                ViewAction::make()
+                    ->label('Ver')
+                    ->color('secondary'),
+
+                EditAction::make()
+                    ->label('Gestionar')
+                    ->visible(fn () => Auth::user()->hasRole('super_admin')),
+
+                Action::make('cancelar')
+                    ->label('Cancelar')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (Cotizacion $record) => 
+                        !Auth::user()->hasRole('super_admin') && 
+                        $record->user_id === Auth::id() &&      
+                        $record->estado === 'pendiente'    
+                    )
+                    ->action(function (Cotizacion $record) {
+                        $record->update(['estado' => 'cancelado']);
+                        Notification::make()->title('Solicitud Cancelada')->success()->send();
+                    }),
+                ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getRelations(): array
@@ -186,7 +238,14 @@ class CotizacionResource extends Resource
             'index' => ListCotizaciones::route('/'),
             'create' => CreateCotizacion::route('/create'),
             'edit' => EditCotizacion::route('/{record}/edit'),
+
+            'view' => ViewCotizacion::route('/{record}'),
         ];
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
     }
 
     public static function getNavigationGroup(): ?string
@@ -194,14 +253,32 @@ class CotizacionResource extends Resource
         return 'Gestión Comercial';
     }
 
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        if (!Auth::user()->hasRole('super_admin')) {
+            $query->where('user_id', Auth::id());
+        }
+
+        return $query;
+    }
+
     public static function getNavigationLabel(): string
     {
-        return 'Cotizaciones';
+        return Auth::user()->hasRole('super_admin') 
+            ? 'Gestión de Cotizaciones' 
+            : 'Mis Cotizaciones';
     }
 
     public static function getPluralModelLabel(): string
     {
         return 'cotizaciones';
+    }
+
+    public static function getBreadcrumb(): string
+    {
+        return 'Cotizaciones';
     }
 
     public static function getModelLabel(): string

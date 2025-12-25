@@ -28,8 +28,18 @@ class ProductosTable
                 TextColumn::make('sku')
                     ->label('SKU')
                     ->searchable(),
-                TextColumn::make('unidad_medida')
-                    ->searchable(),
+                TextColumn::make('unidadMedida.nombre')
+                    ->label('Unidad de Medida')
+                    ->badge()
+                    ->color('info')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('venta_minima')
+                    ->numeric()
+                    ->sortable(),
+                TextColumn::make('multiplo_venta')
+                    ->numeric()
+                    ->sortable(),
                 TextColumn::make('precio_referencial')
                     ->numeric()
                     ->sortable(),

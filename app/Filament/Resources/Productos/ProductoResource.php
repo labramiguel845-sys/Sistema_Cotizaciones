@@ -38,65 +38,94 @@ class ProductoResource extends Resource
     public static function form(Schema $form): Schema
     {
         return $form
-            ->schema([
-                Group::make()
-                    ->schema([
-                        Section::make('Información del Producto')
-                            ->schema([
-                                TextInput::make('nombre')
-                                    ->required()
-                                    ->maxLength(255)
-                                    ->live(onBlur:true)
-                                    ->afterStateUpdated(fn ($operation, $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
+        ->schema([
+            Group::make()
+                ->schema([
+                    Section::make('Información del Producto')
+                        ->schema([
+                            TextInput::make('nombre')
+                                ->required()
+                                ->maxLength(255)
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(fn ($operation, $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
 
-                                TextInput::make('slug')
-                                    ->required()
-                                    ->disabled()
-                                    ->dehydrated()
-                                    ->unique(Producto::class,'slug', ignoreRecord: true),
+                            TextInput::make('slug')
+                                ->required()
+                                ->disabled()
+                                ->dehydrated()
+                                ->unique(Producto::class, 'slug', ignoreRecord: true),
 
-                                RichEditor::make('descripcion')
-                                    ->label('Descripción')
-                                    ->columnSpanFull(),
-                            ])->columns(2),
+                            RichEditor::make('descripcion')
+                                ->label('Descripción')
+                                ->columnSpanFull(),
+                        ])->columns(2),
 
-                            Section::make('Galería de Imágenes')
-                                ->schema([
-                                    FileUpload::make('imagenes')
-                                        ->label('Imágenes del Producto')
-                                        ->directory('productos')
-                                        ->reorderable()
-                                        ->image()
-                                        ->multiple()
-                                        ->maxFiles(5)
-                                        ->imageEditor()
-                                        ->columnSpanFull(),
-                            ])->collapsible(),
+                    Section::make('Galería de Imágenes')
+                        ->schema([
+                            FileUpload::make('imagenes')
+                                ->label('Imágenes del Producto')
+                                ->directory('productos')
+                                ->reorderable()
+                                ->image()
+                                ->multiple()
+                                ->maxFiles(5)
+                                ->imageEditor()
+                                ->columnSpanFull(),
+                        ])->collapsible(),
 
+                    Section::make('Configuración de Venta y Precios')
+                        ->schema([
+                            TextInput::make('precio_referencial')
+                                ->label('Precio Referencial')
+                                ->prefix('S/')
+                                ->numeric()
+                                ->required(),
 
-                            Section::make('Precios y Estado')
-                                ->schema([
-                                    TextInput::make('precio_referencial')
-                                        ->label('Precio Referencial')
-                                        ->prefix('S/')
-                                        ->numeric()
-                                        ->required(),
+                            TextInput::make('sku')
+                                ->label('SKU (Código)')
+                                ->disabled()
+                                ->dehydrated()
+                                ->default(fn () => 'SKU-' . random_int(10000, 99999)),
 
-                                    TextInput::make('sku')
-                                    ->label('SKU(Código)')
-                                    ->disabled()
-                                    ->dehydrated()
-                                    ->default('SKU-'. random_int(10000, 99999)),
-                                ])->columns(2),            
-                    ])->columnSpan(['lg' => 2]), 
-                    
-                Group::make()
-                    ->schema([
-                        Section::make('Estado')
+                            Select::make('unidad_medida_id') 
+                                ->label('Unidad de Venta')
+                                ->relationship('unidadMedida', 'nombre')
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->createOptionForm([
+                                    TextInput::make('nombre')->required(),
+                                    TextInput::make('abreviatura'),
+                                    TextInput::make('factor')->default(1)->numeric(),
+                                ])
+                                ->columnSpan(1), 
+
+                            TextInput::make('venta_minima')
+                                ->label('Venta Mínima')
+                                ->numeric()
+                                ->default(1)
+                                ->step(0.01)
+                                ->suffix('Unid.')
+                                ->helperText('Mínimo para comprar (Ej: 0.5 millar)'),
+
+                            TextInput::make('multiplo_venta')
+                                ->label('Salto / Múltiplo')
+                                ->numeric()
+                                ->default(1)
+                                ->step(0.01)
+                                ->helperText('Incremento del botón + (Ej: 12)'),
+
+                        ])->columns(2), 
+
+                ])->columnSpan(['lg' => 2]),
+
+            Group::make()
+                ->schema([
+                    Section::make('Estado')
                         ->schema([
                             Toggle::make('es_visible')
                                 ->label('Estado de Visibilidad')
-                                ->helperText('Este producto se ocultará de todos los canales si está apagado.')
+                                ->helperText('Ocultar producto de la tienda.')
                                 ->default(true)
                                 ->onColor('success')
                                 ->offColor('danger'),
@@ -105,37 +134,24 @@ class ProductoResource extends Resource
                                 ->label('Fecha de Publicación')
                                 ->default(now())
                                 ->disabled(),
-                        ])->columnSpan(['lg' => 1]),
+                        ]),
 
-                        Section::make('Asociaciones')
-                            ->schema([
-                                Select::make('categoria_id')
-                                    ->label('Categoría')
-                                    ->relationship('categoria', 'nombre')
-                                    ->searchable()
-                                    ->preload()
-                                    ->required(),
+                    Section::make('Categorización')
+                        ->schema([
+                            Select::make('categoria_id')
+                                ->label('Categoría')
+                                ->relationship('categoria', 'nombre')
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+                            
+                            
+                            Hidden::make('user_id')
+                                ->default(Auth::id()),
+                        ]),
+                ])->columnSpan(['lg' => 1]),
 
-                                Select::make('unidad_medida')
-                                    ->label('Unidad de Medida')
-                                    ->options([
-                                        'unidad' => 'Unidad',
-                                        'caja' => 'Caja',
-                                        'docena' => 'Docena',
-                                        'litro' => 'Litro',
-                                        'metro' => 'Metro',
-                                    ])
-                                    ->searchable()
-                                    ->preload()
-                                    ->default('unidad')
-                                    ->required(),
-
-                                Hidden::make('user_id')
-                                    ->default(Auth::id()),
-                            ]),
-                    ])->columnSpan(['lg' => 1]),
-
-            ])->columns(3);
+        ])->columns(3);
 
     }
 

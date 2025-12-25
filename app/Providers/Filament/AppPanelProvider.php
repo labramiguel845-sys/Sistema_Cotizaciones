@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Resources\Categorias\CategoriaResource;
+use App\Filament\Resources\Cotizacions\CotizacionResource;
 use App\Filament\Resources\Productos\ProductoResource;
 use App\Models\User;
 use Filament\Auth\Events\Registered;
@@ -48,7 +49,7 @@ class AppPanelProvider extends PanelProvider
                 'primary' => Color::Fuchsia,
             ])
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')
-            ->resources([ProductoResource::class, CategoriaResource::class])
+            ->resources([ProductoResource::class, CategoriaResource::class, CotizacionResource::class])
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
             ->pages([
                 Dashboard::class,
