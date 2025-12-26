@@ -22,4 +22,9 @@ class CotizacionOferta extends Model
     {
         return $this->belongsTo(User::class, 'proveedor_id');
     }
+
+    public function proveedore() 
+    {
+        return $this->belongsTo(Proveedor::class, 'proveedor_id');
+    }
 }

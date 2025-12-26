@@ -95,7 +95,7 @@
                     <button wire:click="filtrarCategoria({{ $cat->id }})" class="group relative h-40 rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100">
                         <div class="absolute inset-0 bg-gray-100">
                             @if($cat->imagen)
-                                <img src="{{ asset('storage/'.$cat->imagen) }}" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-700">
+                                <img src="{{ asset('storage/..'.$cat->imagen) }}" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-700">
                             @else
                                 <div class="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 opacity-50"></div>
                             @endif
@@ -144,8 +144,12 @@
                                     <span class="absolute top-2 left-2 bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded">NUEVO</span>
                                     
                                     <div class="h-40 flex items-center justify-center bg-gray-50 rounded-lg mb-4">
-                                        @if($prod->image || $prod->imagen_ruta)
-                                            <img src="{{ asset('storage/'. ($prod->image ?? $prod->imagen_ruta)) }}" class="h-full object-contain p-2">
+                                        @php
+                                            $foto = $prod->imagenes; 
+                                            if(is_array($foto)) { $foto = $foto[0]; } 
+                                        @endphp
+                                        @if($prod->imagenes || $prod->imagen_ruta)
+                                            <img src="{{ asset('storage/'. ($foto ?? $prod->imagen_ruta)) }}" class="h-full object-contain p-2">
                                         @else
                                             <span class="text-4xl">📦</span>
                                         @endif

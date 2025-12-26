@@ -36,8 +36,12 @@
                     <div class="flex items-center px-4 py-3 hover:bg-gray-50 transition border-b border-gray-50 last:border-0 relative group/item">
 
                         <div class="h-12 w-12 flex-shrink-0 rounded border border-gray-100 bg-white p-0.5">
-                            @if($prod->image || $prod->imagen_ruta)
-                                <img src="{{ asset('storage/'. ($prod->image ?? $prod->imagen_ruta)) }}" class="h-full w-full object-contain">
+                            @php
+                                $foto = $prod->imagenes; 
+                                if(is_array($foto)) { $foto = $foto[0]; } 
+                            @endphp
+                            @if($prod->imagenes || $prod->imagen_ruta)
+                                <img src="{{ asset('storage/'. ($foto ?? $prod->imagen_ruta)) }}" class="h-full w-full object-contain">
                             @else
                                 <div class="flex items-center justify-center h-full text-xs">📦</div>
                             @endif

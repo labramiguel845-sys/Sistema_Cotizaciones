@@ -1,6 +1,6 @@
 @props(['carrito'])
 
-<nav class="bg-gradient-to-r from-purple-700 via-purple-600 to-fuchsia-600 sticky top-0 z-40 shadow-md">
+<nav class="bg-[#8b098b] sticky top-0 z-40 shadow-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 md:h-20 items-center justify-between gap-4">
             

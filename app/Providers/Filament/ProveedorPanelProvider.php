@@ -2,6 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Resources\Categorias\CategoriaResource;
+use App\Filament\Resources\Cotizacions\CotizacionResource;
+use App\Filament\Resources\Oportunidads\OportunidadResource;
+use App\Filament\Resources\Productos\ProductoResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -31,6 +35,7 @@ class ProveedorPanelProvider extends PanelProvider
                 'primary' => Color::Amber,
             ])
             ->discoverResources(in: app_path('Filament/Proveedor/Resources'), for: 'App\Filament\Proveedor\Resources')
+            ->resources([ProductoResource::class, CategoriaResource::class, OportunidadResource::class])
             ->discoverPages(in: app_path('Filament/Proveedor/Pages'), for: 'App\Filament\Proveedor\Pages')
             ->pages([
                 Dashboard::class,

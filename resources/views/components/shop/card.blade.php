@@ -1,27 +1,25 @@
 @props(['producto', 'enCarrito' => false])
 
 <div class="w-full bg-white border border-gray-200 rounded-lg shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full group relative">
-    
-    {{-- 1. IMAGEN Y ETIQUETAS --}}
     <div class="h-56 overflow-hidden relative bg-gray-50 p-4 rounded-t-lg flex items-center justify-center">
-        @if($producto->image || $producto->imagen_ruta)
+        @php
+            $foto = $producto->imagenes; 
+            if(is_array($foto)) { $foto = $foto[0]; } 
+        @endphp
+        @if($producto->imagenes || $producto->imagen_ruta)
              <img 
                 class="object-contain h-full w-full group-hover:scale-110 transition duration-500" 
-                src="{{ asset('storage/'. ($producto->image ?? $producto->imagen_ruta)) }}" 
+                src="{{ asset('storage/'. ($foto ?? $producto->imagen_ruta)) }}" 
                 alt="{{ $producto->name ?? $producto->nombre }}" 
             />
         @else
             <span class="text-6xl grayscale opacity-50">📦</span>
         @endif
-
-        {{-- Categoría --}}
         @if($producto->categoria)
             <span class="absolute top-2 left-2 bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider border border-purple-200">
                 {{ $producto->categoria->nombre }}
             </span>
         @endif
-
-        {{-- ETIQUETA DE UNIDAD --}}
         <span class="absolute bottom-2 right-2 bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded-md border border-yellow-300 shadow-sm">
             Venta x {{ $producto->unidad ?? 'Unidad' }}
         </span>

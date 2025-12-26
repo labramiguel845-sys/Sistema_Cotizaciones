@@ -65,12 +65,11 @@ class CotizacionPage extends Component
                 ->title('Inicia sesión para guardar tu cotización')
                 ->info()
                 ->send();
-
-            return redirect('/app/login'); 
+            return $this->redirect('/app/login'); 
         }
 
         if (empty($this->carrito)) {
-             Notification::make()
+            Notification::make()
                 ->title('Tu carrito está vacío')
                 ->warning()
                 ->send();
@@ -109,22 +108,21 @@ class CotizacionPage extends Component
 
             session()->forget('carrito');
             $this->carrito = []; 
-            $this->dispatch('carritoActualizado');
-
+            
             Notification::make()
                 ->title('¡Solicitud Enviada!')
                 ->body('Tu código es: ' . $cotizacion->codigo_cotizacion)
                 ->success()
                 ->send();
-            
-            return redirect('/app/cotizacions'); 
+
+            return $this->redirect('/app/cotizacions', navigate: true); 
 
         } catch (\Exception $e) {
             DB::rollBack();
             
             Notification::make()
                 ->title('Error al procesar')
-                ->body('Ocurrió un error inesperado. Inténtalo de nuevo.')
+                ->body('Ocurrió un error: ' . $e->getMessage()) 
                 ->danger()
                 ->send();
         }

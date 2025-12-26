@@ -36,4 +36,9 @@ class Cotizacion extends Model
     {
         return $this->hasMany(HistorialCotizacion::class, 'cotizacion_id');
     }
+
+    public function ofertaGanadora()
+    {
+        return $this->hasOne(CotizacionOferta::class)->where('estado', 'ganadora');
+    }
 }

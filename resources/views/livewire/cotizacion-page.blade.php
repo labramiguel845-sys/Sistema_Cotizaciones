@@ -35,8 +35,12 @@
                                         <td class="px-6 py-4">
                                             <div class="flex items-center gap-4">
                                                 <div class="w-14 h-14 bg-white rounded-lg border border-gray-200 p-1 flex-shrink-0">
-                                                    @if($prod->image || $prod->imagen_ruta)
-                                                        <img src="{{ asset('storage/'. ($prod->image ?? $prod->imagen_ruta)) }}" class="w-full h-full object-contain">
+                                                    @php
+                                                        $foto = $prod->imagenes; 
+                                                        if(is_array($foto)) { $foto = $foto[0]; } 
+                                                    @endphp
+                                                    @if($prod->imagenes || $prod->imagen_ruta)
+                                                        <img src="{{ asset('storage/'. ($foto ?? $prod->imagen_ruta)) }}" class="w-full h-full object-contain">
                                                     @else
                                                         <div class="flex items-center justify-center h-full text-lg">📦</div>
                                                     @endif

@@ -81,6 +81,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(CotizacionOferta::class, 'proveedor_id');
     }
 
+    public function proveedor()
+    {
+        return $this->hasOne(Proveedor::class);
+    }
+
 
     public function canAccessPanel(Panel $panel): bool
     {
@@ -90,6 +95,10 @@ class User extends Authenticatable implements FilamentUser
 
         if ($panel->getId() === 'app') {
             return $this->hasRole('panel_user') || $this->hasRole('super_admin');
+        }
+
+        if ($panel->getId() === 'proveedor') {
+            return $this->hasRole('proveedor');
         }
 
         return false;

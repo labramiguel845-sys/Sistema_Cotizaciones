@@ -6,10 +6,9 @@ use App\Filament\Resources\Cotizacions\Pages\CreateCotizacion;
 use App\Filament\Resources\Cotizacions\Pages\EditCotizacion;
 use App\Filament\Resources\Cotizacions\Pages\ListCotizaciones;
 use App\Filament\Resources\Cotizacions\Pages\ViewCotizacion;
-use App\Filament\Resources\Cotizacions\Schemas\CotizacionForm;
-use App\Filament\Resources\Cotizacions\Tables\CotizacionsTable;
+use App\Filament\Resources\Cotizacions\Schemas\CotizacionInfolist as SchemasCotizacionInfolist;
+
 use App\Models\Cotizacion;
-use App\Models\Producto;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -43,12 +42,28 @@ class CotizacionResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'codigo_cotizacion';
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return SchemasCotizacionInfolist::configure($schema);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->schema([
                 Group::make()
                     ->schema([
+                        Select::make('categoria_requerida')
+                            ->label('Categoría del Pedido')
+                            ->options([
+                                'informatica' => 'Informática y Tecnología',
+                                'textil'      => 'Textil y Confecciones',
+                                'oficina'     => 'Útiles de Oficina',
+                                'limpieza'    => 'Limpieza',
+                                'servicios'   => 'Servicios Generales',
+                            ])
+                            ->required()
+                            ->searchable(),
                         Section::make('Información de la Solicitud')
                             ->schema([
                                 TextInput::make('codigo_cotizacion')
@@ -197,7 +212,7 @@ class CotizacionResource extends Resource
             ->recordActions([
                 ViewAction::make()
                     ->label('Ver')
-                    ->color('secondary'),
+                    ->color('secondary'),   
 
                 EditAction::make()
                     ->label('Gestionar')
@@ -217,7 +232,29 @@ class CotizacionResource extends Resource
                         $record->update(['estado' => 'cancelado']);
                         Notification::make()->title('Solicitud Cancelada')->success()->send();
                     }),
-                ])
+                Action::make('publicar')
+                    ->label('Publicar Solicitud')
+                    ->icon('heroicon-o-megaphone')
+                    ->color('success') 
+                    ->requiresConfirmation()
+                    ->modalHeading('¿Aprobar y Publicar?')
+                    ->modalDescription('Al hacer esto, el estado cambiará a "Buscando Proveedor" y las empresas podrán ver el pedido.')
+
+                    ->visible(fn ($record) => 
+                        Auth::user()->hasRole('super_admin') && 
+                        $record->estado === 'pendiente'
+                    )
+                    
+                    ->action(function ($record) {
+                        $record->update(['estado' => 'buscando_prov']);
+
+                        Notification::make()
+                            ->title('¡Cotización Publicada!')
+                            ->body('Ahora es visible para los proveedores.')
+                            ->success()
+                            ->send();
+                    }),
+            ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
@@ -228,7 +265,7 @@ class CotizacionResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\OfertasRelationManager::class,
         ];
     }
 
